@@ -227,10 +227,17 @@ header .header-right .host img{width:clamp(35px,5.4svh,62px);height:auto;aspect-
 
 .cover-summary{margin:1.6vh 0 0;text-align:center;color:#fff;font:600 min(1.35vw,2.4vh)/1.4 system-ui,sans-serif;text-shadow:0 2px 6px #001c10}
 @media(max-aspect-ratio:1/1){.cover-summary{font-size:3.2vw;margin-top:1vh}}
+
+#round .meta{align-items:center;min-height:5vh;letter-spacing:.07em;margin-bottom:1vh}
+#clock{font-size:clamp(20px,min(2.6vw,4.6vh),64px);line-height:1.05;letter-spacing:.02em}
+#clock.urgent{color:#ff7867}
+#previous{font-size:1.35rem;line-height:1;padding:0;width:44px}
+#stage [tabindex="-1"]:focus{outline:none}
+@media(max-width:720px){body:not(:has(main.cover)) footer{grid-template-columns:auto auto minmax(0,1fr) auto}#round .meta{font-size:12px}#clock{font-size:18px}}
 </style>
 </head>
 <body>
-<header class="series-head"><button type="button" title="На главную страницу игры" class="series-date" onclick="reset(true)"><b>✦</b>　<span class="evening">Новогодний вечер</span></button><span class="series-meta" id="series-meta">Сколько-сколько?</span><div class="header-right"><button type="button" class="restart" title="Играть сначала" aria-label="Играть сначала" onclick="reset(true)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.6 10a8.6 8.6 0 1 1 1.8 8"/></svg></button><button id="fullscreen" aria-label="На весь экран" title="На весь экран (F)">⛶</button><div class="host"><span class="host-name"><small>ведущий</small>Александр Глазков</span><img src="assets/images/host.jpg" alt=""></div></div></header>
+<header class="series-head"><button type="button" title="На главную страницу игры" class="series-date" onclick="restart()"><b>✦</b>　<span class="evening">Новогодний вечер</span></button><span class="series-meta" id="series-meta">Сколько-сколько?</span><div class="header-right"><button type="button" class="restart" title="Играть сначала" aria-label="Играть сначала" onclick="restart()"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.6 10a8.6 8.6 0 1 1 1.8 8"/></svg></button><button id="fullscreen" aria-label="На весь экран" title="На весь экран (F)">⛶</button><div class="host"><span class="host-name"><small>ведущий</small>Александр Глазков</span><img src="assets/images/host.jpg" alt=""></div></div></header>
 <main>
   <section id="stage" aria-labelledby="title">
     <div id="intro">
@@ -270,20 +277,21 @@ header .header-right .host img{width:clamp(35px,5.4svh,62px);height:auto;aspect-
     <button id="settings" aria-label="Настройка финального вопроса"><span class="wide">Настройка финального вопроса</span><span class="narrow" aria-hidden="true">Вопрос 5</span></button>
     <button id="sound" aria-pressed="true">Звук включён</button>
   </div>
+  <button id="previous" hidden aria-label="Назад" title="Назад (←)">←</button>
   <progress id="progress" max="5" value="0" aria-label="Ответов в чеке"></progress>
   <button id="advance" class="primary" title="Пробел или стрелка вправо">Начать игру</button>
 </footer>
 <dialog id="config">
   <form id="form">
     <h2>Финальный вопрос</h2>
-    <p>Введите согласованное число из тоста Миши и Сергея и два других варианта. Большую сумму лучше выразить в тысячах или миллионах и указать единицы в вопросе. Первая скидка пересчитается автоматически. Промокод — 15%.</p>
+    <p>Проверьте числа и выберите номер правильного варианта.</p>
     <label>Текст вопроса<input id="custom-question" required maxlength="200"></label>
     <div class="fields">
       <label>Вариант 1<input id="v1" type="number" min="0" max="1000000" step="0.01" required></label>
       <label>Вариант 2<input id="v2" type="number" min="0" max="1000000" step="0.01" required></label>
       <label>Вариант 3<input id="v3" type="number" min="0" max="1000000" step="0.01" required></label>
     </div>
-    <label>Правильный вариант<select id="correct"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label>
+    <label>Правильный вариант<select id="correct" required><option value="" disabled>Выберите вариант</option><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label>
     <p id="error" role="alert" hidden></p>
     <div class="actions">
       <button class="primary" type="submit">Сохранить</button>
@@ -295,8 +303,9 @@ header .header-right .host img{width:clamp(35px,5.4svh,62px);height:auto;aspect-
 <script>
 const $ = id => document.getElementById(id);
 const fmt = number => number.toLocaleString('ru-RU');
-const toastQuestion = 'Какую цифру 2026 года Миша и Сергей назвали самой запомнившейся в своём тосте?';
-const storageKey = 'skolko-skolko-toast-v1';
+const defaultQuestion = 'Сколько раз НЕО-терминал показали на выставках в этом году?';
+const defaultValues = [2, 10, 8];
+const storageKey = 'skolko-skolko-neo-v4';
 
 function valid(item) {
   return typeof item?.text === 'string' && item.text.trim().length > 0 && item.text.length <= 200 &&
@@ -305,7 +314,7 @@ function valid(item) {
     [0, 1, 2].includes(item.right);
 }
 
-let last = null;
+let last = { text: defaultQuestion, values: defaultValues, right: 1 };
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (valid(saved)) last = saved;
@@ -317,7 +326,7 @@ function makeQuestions() {
     {"label": "GTA VI", "text": "На сколько миллионов долларов продали GTA VI в рознице за первый день?", "values": [790, 1790, 3790], "right": 2, "unit": " млн $", "note": "По оценке Rockstar, мировые розничные продажи за первый день достигли 3,79 млрд долларов."},
     {"label": "Чемпионат мира", "text": "Сколько матчей было в программе чемпионата мира по футболу 2026 года?", "values": [104, 64, 128], "right": 0, "note": "В чемпионате впервые участвовали 48 сборных."},
     {"label": "Зимняя Олимпиада", "text": "Сколько комплектов медалей разыграли на зимней Олимпиаде 2026 года в Италии?", "values": [98, 116, 132], "right": 1, "note": "В Милане и Кортина-д’Ампеццо разыграли 116 комплектов медалей."},
-    { label: 'Цифра из тоста', ...last }
+    { label: 'Показы НЕО', ...last }
   ];
 }
 
@@ -380,6 +389,8 @@ function drawReceipt() {
 }
 
 function show(screen) {
+  $('previous').hidden = screen === 'intro';
+  $('clock').classList.remove('urgent');
   $('cover-art').hidden = screen !== 'intro';
   $('receipt-title').parentElement.hidden = screen === 'intro';
   $('stage').parentElement.classList.toggle('cover', screen === 'intro');
@@ -391,6 +402,7 @@ function stopTimer() { clearInterval(interval); }
 
 function reset(focus = false) {
   stopTimer();
+  $('chime').pause();
   questions = makeQuestions();
   phase = 'intro';
   index = -1;
@@ -445,6 +457,7 @@ function startTimer() {
   $('advance').textContent = 'Открыть ответ';
   function tick() {
     const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    $('clock').classList.toggle('urgent', left <= 5);
     $('clock').textContent = left ? `00:${String(left).padStart(2, '0')}` : 'Голосуем!';
     if (!left) stopTimer();
   }
@@ -452,12 +465,13 @@ function startTimer() {
   tick();
 }
 
-function reveal() {
+function reveal(playSound = true) {
+  $('clock').classList.remove('urgent');
   stopTimer();
   phase = 'answer';
   const question = questions[index];
   entries.push(question.values[question.right]);
-  if (soundEnabled) {
+  if (soundEnabled && playSound) {
     $('chime').currentTime = 0;
     $('chime').play().catch(() => {});
   }
@@ -471,6 +485,7 @@ function reveal() {
 
 function showFinal() {
   phase = 'receipt';
+  $('final-copy').textContent = 'Пять ответов в чеке. Посмотрим, какая скидка нам досталась.';
   show('final');
   $('advance').textContent = 'Применить скидку';
   $('final-title').focus();
@@ -504,7 +519,7 @@ function advance() {
       $('final-copy').textContent = 'Пакет нужен?';
       $('advance').textContent = 'Сыграть заново';
       break;
-    case 'total': reset(true); break;
+    case 'total': restart(); break;
   }
 }
 
@@ -518,7 +533,43 @@ async function fullscreen() {
   }
 }
 
-$('advance').addEventListener('click', advance);
+function restart() {
+  if (phase !== 'intro' && confirm('Вернуться на главную и сбросить текущую игру? Настройки вопроса сохранятся.')) reset(true);
+}
+
+function previous() {
+  stopTimer();
+  $('chime').pause();
+  if (phase === 'intro') return;
+  if (phase === 'warmup') return reset(true);
+  const finalStep = ['receipt','discount','promo','total'].indexOf(phase);
+  if (finalStep > 0) {
+    showFinal();
+    drawReceipt();
+    for (let i = 1; i < finalStep; i++) advance();
+    return;
+  }
+  // Вернуть предыдущий ответ без повторного звука или заново предложить вопрос.
+  const answered = phase === 'ready' || phase === 'receipt';
+  const target = phase === 'ready' ? index - 1 : index;
+  if (target < 0) { index = -1; showWarmup(); return; }
+  entries.length = target;
+  index = target - 1;
+  nextQuestion();
+  if (answered) reveal(false);
+  else drawReceipt();
+}
+
+let lastMove = -Infinity;
+function navigate(direction, event) {
+  const now = performance.now();
+  if (event.detail > 1 || now - lastMove < 420) return;
+  lastMove = now;
+  if (direction === 'back') previous();
+  else advance();
+}
+$('previous').addEventListener('click', e => navigate('back', e));
+$('advance').addEventListener('click', e => navigate('next', e));
 $('sound').addEventListener('click', () => {
   soundEnabled = !soundEnabled;
   if (!soundEnabled) $('chime').pause();
@@ -532,9 +583,9 @@ document.addEventListener('fullscreenchange', () => {
   $('fullscreen').title = label + ' (F)';
 });
 $('settings').addEventListener('click', () => {
-  $('custom-question').value = last?.text ?? toastQuestion;
-  for (const i of [1, 2, 3]) $('v' + i).value = last?.values[i - 1] ?? '';
-  $('correct').value = last?.right ?? 1;
+  $('custom-question').value = last?.text ?? defaultQuestion;
+  for (const i of [1, 2, 3]) $('v' + i).value = last?.values[i - 1] ?? defaultValues[i - 1];
+  $('correct').value = last?.right ?? '';
   $('error').hidden = true;
   $('config').showModal();
 });
@@ -560,9 +611,9 @@ $('form').addEventListener('submit', event => {
 document.addEventListener('keydown', event => {
   if ($('config').open || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.code === 'KeyF') fullscreen();
-  if (event.code === 'ArrowRight' || (event.code === 'Space' && !event.target.closest('button'))) {
+  if (['ArrowLeft','ArrowRight','Space'].includes(event.code)) {
     event.preventDefault();
-    advance();
+    navigate(event.code === 'ArrowLeft' ? 'back' : 'next', event);
   }
 });
 reset();
