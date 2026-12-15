@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сколько-сколько?</title>
+<style>
+@font-face{font-family:'Christopher';src:url(assets/fonts/christopher.ttf) format('truetype');font-style:normal;font-weight:400;font-display:swap}
+@font-face { font-family: Pobeda; src: url("assets/fonts/pobeda.ttf") format("truetype"); font-display: swap }
+:root { color-scheme: dark; --bg: #062f23; --ink: #fff7de; --muted: #efdfbb; --line: #e7c78766; --gold: #edca85; --red: #ff5746; font-family: system-ui, sans-serif }
+* { box-sizing: border-box }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink) }
+[hidden] { display: none !important }
+::selection { background: var(--gold); color: var(--bg) }
+button, input, select { font: inherit }
+button { min-height: 44px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink); padding: .65rem 1rem; border-radius: .35rem; font-weight: 650 }
+button:hover { background: #355747 }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px }
+button.primary { background: var(--gold); color: #172d22; border-color: var(--gold) }
+button.primary:hover { background: #ffdd89 }
+header, footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; padding: 1rem clamp(1rem, 5vw, 5rem); color: var(--muted) }
+header { border-bottom: 1px solid var(--line) }
+footer { border-top: 1px solid var(--line); font-size: .9rem }
+.tools, .actions { display: flex; flex-wrap: wrap; gap: .65rem }
+main { width: min(100%, 96rem); margin: auto; padding: clamp(1.5rem, 5vw, 5rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 28%); gap: clamp(1.5rem, 5vw, 5rem); align-items: center }
+h1, h2, p { margin: 0 }
+h1 { font: 700 clamp(3.8rem, 9.5vw, 10rem)/.86 Pobeda, 'Arial Narrow', sans-serif; color: var(--gold); text-wrap: balance }
+h2 { font-size: clamp(1.5rem, 3.4vw, 3.5rem); line-height: 1.12; text-wrap: balance }
+.subtitle { margin-top: 1.5rem; max-width: 40ch; line-height: 1.5; font-size: clamp(1rem, 2vw, 1.45rem); color: var(--muted) }
+.actions { margin-top: 1.5rem }
+.receipt { position: relative; background: #fff0cf; color: #1d382e; padding: 1.5rem; margin-bottom: .6rem; box-shadow: .4rem .8rem 2rem #05191277; font-family: ui-monospace, Menlo, monospace }
+.receipt::after { content: ''; position: absolute; inset: 100% 0 auto; height: .55rem; background: conic-gradient(from -45deg at bottom, #fff0cf 90deg, transparent 0) 0 0 / 1rem 100% }
+.receipt h2 { font: 700 clamp(2.2rem,4vw,3.8rem)/1 Pobeda, sans-serif }
+ol { list-style: none; padding: .8rem 0; margin: .75rem 0; border-block: 1px dashed #778778 }
+li, .total { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; padding: .27rem 0 }
+li { font-size: clamp(.85rem, 1.13vw, 1.12rem) }
+#adjustments { margin: 0 0 .65rem; padding-bottom: .65rem; border-bottom: 1px dashed #778778; font-size: clamp(.8rem, 1.05vw, 1rem) }
+#adjustments div { display: flex; justify-content: space-between; gap: .5rem; padding: .2rem 0 }
+#adjustments dd { margin: 0; white-space: nowrap }
+#discount-row { color: #a3211a; font-weight: 750 }
+#promo-row { color: #14583e; font-weight: 750 }
+.total strong { font: 700 clamp(2rem,5vw,4.2rem)/1 Pobeda, sans-serif }
+.meta { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: 1rem; color: var(--muted); font-variant-numeric: tabular-nums }
+#clock { color: var(--gold); font-weight: 700 }
+.choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem; margin-top: 1.5rem }
+.choice { border: 1px solid var(--line); padding: .6rem clamp(.35rem, 1.2vw, 1rem); border-radius: .35rem }
+.choice b { display: block; font: 700 clamp(2rem, 6vw, 5rem)/1 Pobeda, sans-serif; font-size: min(clamp(2rem, 6vw, 5rem), calc(165cqi / var(--digits, 4))); white-space: nowrap }
+.choice span { display: block; font-size: .85rem }
+.choice.correct { color: #172d22; background: var(--gold); border-color: var(--gold) }
+#feedback { margin-top: 1rem; color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.25rem) }
+dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); background: var(--bg); color: var(--ink); border: 1px solid var(--line); padding: 1.5rem }
+dialog::backdrop { background: #06140ed9 }
+dialog h2 { font-size: 1.6rem; margin-bottom: .75rem }
+dialog p { color: var(--muted) }
+label { display: grid; gap: .3rem; margin-top: .9rem }
+input, select { width: 100%; padding: .6rem; background: #18392e; border: 1px solid var(--line); color: var(--ink); border-radius: .3rem }
+.fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem }
+#error { color: #ffc0a5; margin-top: .7rem }
+@media (max-width: 720px) { main { grid-template-columns: 1fr } h1 { font-size: clamp(3.6rem, 13vw, 6.5rem) } }
+.series-head{margin:0;padding:0 4vw;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #ffe9b630;background:#062f23;color:#fff7de;letter-spacing:normal;text-transform:none;font-family:system-ui,sans-serif}
+.series-date,.series-meta{font-weight:700;font-size:clamp(10px,1.08vw,21px);letter-spacing:.13em;text-transform:uppercase;white-space:nowrap}
+.series-date b{color:#ff493d;font-size:1.55em;vertical-align:middle}
+.series-head .header-right,.series-head .host{display:flex;align-items:center}
+.series-head .header-right{gap:clamp(4px,1.3vw,24px)}
+.series-head .host{gap:clamp(6px,.65vw,14px);white-space:nowrap;font-weight:600;font-size:clamp(13px,1.15vw,24px)}
+.series-head .host img{width:clamp(34px,4.8svh,56px);height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;border:1px solid #edcd8999}
+.series-head button{font-size:1.35rem}
+@media(max-width:680px){.series-head{padding:0 2vw;gap:3px}.series-meta{display:none}.series-head .host{font-size:12px}.series-head .host img{width:30px}.series-head button{min-width:32px;min-height:32px}}
+@media(max-height:500px){.series-head .host img{width:27px}.series-head button{min-height:28px}}
+
+body { background: radial-gradient(ellipse at 30% 45%, #13573d, #042d21 78%); font-weight: 600 }
+.series-head { min-height: clamp(56px, 9svh, 90px) }
+#fullscreen { border: 0; min-width: 44px; padding: 0 }
+footer { margin: 0 4vw; padding: .65rem 0; min-height: 9svh }
+button { border-radius: 99px }
+button.primary { background: #cc3027; color: white; border-color: transparent; padding-inline: 1.5em }
+button.primary:hover { background: #ad261f }
+progress { flex: 1; min-width: 2rem; height: 3px; appearance: none; border: 0; background: #ffffff20; color: var(--gold) }
+progress::-webkit-progress-bar { background: #ffffff20 }
+progress::-webkit-progress-value { background: var(--gold) }
+progress::-moz-progress-bar { background: var(--gold) }
+body:has(main.cover) footer progress, #settings .narrow { display: none }
+main { flex: 1; width: 100%; max-width: 100rem; padding: clamp(1.25rem, 3.5vw, 4rem) 4vw; grid-template-columns: minmax(0, 1fr) minmax(15rem, 29%); gap: 4vw }
+.cover { position: relative; isolation: isolate; overflow: hidden }
+main.cover { grid-template-columns: minmax(0, 43%) 1fr; gap: 0; max-width: none; margin-block: 0 }
+.cover #stage { position: relative; z-index: 1; text-align: center; min-width: 0 }
+#cover-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  mask-image: linear-gradient(90deg, transparent 10%, #000 53%);
+  pointer-events: none;
+}
+#title { text-transform: uppercase; color: var(--ink); font-size: clamp(4.5rem, min(10.5vw, 20svh), 12rem); text-shadow: 0 3px 14px #00000060 }
+#title span, #final-title { display: block; color: var(--red); text-transform: none; font: 400 clamp(3.9rem, min(9vw, 14svh), 9rem)/1.05 Christopher, cursive; transform: rotate(-5deg); letter-spacing: 0 }
+#question, #warmup-title { font: 700 clamp(2.4rem, min(5.1vw, 8svh), 6rem)/1.03 Pobeda, sans-serif; text-transform: uppercase }
+.meta { letter-spacing: .12em; text-transform: uppercase }
+.receipt { background: #fff7de; color: #062f23 }
+.receipt::after { background: conic-gradient(from -45deg at bottom, #fff7de 90deg, transparent 0) 0 0 / 1rem 100% }
+.choice { container-type: inline-size; background: #124e39; border-radius: .75rem; text-align: center }
+.choice span { color: var(--gold) }
+.choice.correct { color: #fff; background: #ad261f; border-color: var(--gold) }
+.choice.correct span { color: #fff7de }
+dialog { background: #083928; border-radius: 18px }
+@media (max-width: 720px) {
+  main, main.cover { grid-template-columns: minmax(0, 1fr) }
+  main.cover {
+    align-content: start;
+    justify-items: center;
+    gap: clamp(.5rem, 2svh, 1rem);
+    padding-block: clamp(.75rem, 2.5svh, 1.25rem) clamp(13rem, 51svh, 26rem);
+    margin-block: 0;
+  }
+  .cover #stage { width: 100%; padding-top: .35rem }
+  #cover-art {
+    inset: auto 0 0;
+    width: 100%;
+    height: clamp(14rem, 54svh, 28rem);
+    object-position: center 63%;
+    mask-image: linear-gradient(0deg, #000 74%, transparent);
+  }
+  #title { font-size: clamp(2.6rem, min(14vw, 10svh), 6rem); line-height: 1 }
+  #title span { font-size: clamp(2.3rem, min(11vw, 8svh), 5rem); line-height: 1.15 }
+  #question, #warmup-title { font-size: clamp(2rem, 8vw, 3.2rem) }
+  footer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: clamp(.25rem, 1.4vw, .65rem);
+  }
+  footer .tools { flex-wrap: nowrap; gap: .3rem }
+  footer button { font-size: .79rem; padding-inline: clamp(.36rem, 2vw, .65rem) }
+  footer #advance { white-space: nowrap; justify-self: end }
+  footer progress { width: 100%; min-width: 0 }
+  body:has(main.cover) footer { grid-template-columns: 1fr auto }
+  footer #settings .wide { display: none }
+  footer #settings .narrow { display: inline }
+  footer #sound { font-size: 0 }
+  footer #sound::after { content: 'Звук: вкл.'; font-size: .79rem }
+  footer #sound[aria-pressed="false"]::after { content: 'Звук: выкл.' }
+}
+@media (max-width: 720px) and (max-height: 530px) {
+  main.cover { grid-template-columns: minmax(0, 43%) 1fr; align-content: center; padding-block: .75rem }
+  #cover-art {
+    inset: 0 0 0 auto;
+    width: 100%;
+    height: 100%;
+    object-position: center top;
+    mask-image: linear-gradient(90deg, transparent 10%, #000 53%);
+  }
+  #title { font-size: clamp(2rem, min(8vw, 11svh), 3.75rem) }
+  #title span { font-size: clamp(1.75rem, min(6vw, 9svh), 3rem) }
+}
+@media (max-width: 360px) {
+  .series-head .host span { display: none }
+}
+
+:root{--ink:#f6fff9;--milk:#f6fff9;--red:#ff6351;--line:#91ffc24d;--gold:#ffdf99;--muted:#e4f6ed;--g:#031613}
+body,body>main:has(#screen),header.series-head,body>header,footer{background:#031613;color:#f6fff9;border-color:#94ffc633}
+.series-date b,.series-meta,header b{color:#abffb4}
+footer{padding:0 3vw;margin:0;border-top:1px solid #94ffc633}
+#go,button.primary,.hot,.card em{background:linear-gradient(115deg,#c1ff9f,#68f3ac);color:#023124;font-weight:700;box-shadow:0 0 22px #55ff982e}
+#go:hover,button.primary:hover,.hot:hover{background:#deffdb}
+dialog{background:#082823;border-color:#78ffaf66;color:#f6fff9}
+.track div,progress::-webkit-progress-value{background:#94ffab}
+#intro h1 span{color:#ff6351;text-shadow:0 2px 6px #001914aa}
+
+#cover-art{display:none}
+main.cover{display:grid;grid-template-columns:100%;align-content:center;padding:0 0 8vh;background:url(assets/images/cover.png) center/100% 100%}
+#title{font-size:min(7vw,14vh);line-height:1.1}
+#title span{font-size:min(6.6vw,11vh);line-height:1.4}
+#intro:before{content:'✦　Эквайринг　✦';display:block;color:var(--gold);font-size:min(1.1vw,2vh);letter-spacing:.2em;text-transform:uppercase;margin-bottom:2vh}
+main:not(.cover){max-width:none;background:url(assets/images/stage.png) left bottom/114% 120% no-repeat}
+.receipt{background:#fffaf0;color:#07352a;border-radius:4px 4px 0 0}
+.receipt:after{background:conic-gradient(from -45deg at bottom,#fffaf0 90deg,transparent 0) 0 0/1rem 100%}
+.choice{background:#07342ee6;border:1px solid #8afbb775;box-shadow:inset 0 0 22px #81ffb311}
+.choice.correct{color:#09291d;background:linear-gradient(115deg,#c1ff9f,#68f3ac);border-color:#d6ffbe;box-shadow:0 0 24px #70ffab55}
+.choice.correct span{color:inherit}
+.meta{color:#a7ffbb}
+@media(min-width:721px) and (orientation:landscape){
+main:not(.cover){grid-template-columns:23vw minmax(0,1fr);padding:3vh 4vw 3vh 7.6vw;gap:7vw}
+.receipt{grid-column:1;grid-row:1;padding:min(1.4vw,2.4vh);font-size:1.2vw}
+.receipt li,#adjustments{font-size:min(1.12vw,2vh)}
+.receipt h2,.total strong{font-size:min(4vw,6vh)}
+.receipt ol{margin:1vh 0;padding:1vh 0}
+.receipt li,#adjustments div{padding:.37vh 0}
+#question,#warmup-title{font-size:min(4.6vw,7.7vh)}
+#final-title{font-size:min(8vw,13vh)}
+}
+@media(max-aspect-ratio:1/1){
+main.cover{background-image:url(assets/images/cover-mobile.png);padding:0 0 9vh}
+#title{font-size:15vw}#title span{font-size:14vw}
+#intro:before{font-size:2.6vw}
+main:not(.cover){background:#062923;grid-template-columns:1fr}
+}
+@media(max-width:720px){footer{padding:.4rem 1vw;margin:0}}
+
+@media(min-width:721px) and (orientation:landscape){
+main:not(.cover){position:relative;display:grid;grid-template-columns:1fr;padding:6vh 5vw 3vh 43vw}
+.receipt{grid-area:auto;position:absolute;left:13.9%;top:33.1%;width:21%;padding:1.55vh 1vw;border-radius:0;background:linear-gradient(#baebd2,#fffaf0 5%);font-size:min(1.2vw,2.1vh)}
+.receipt li,#adjustments{font-size:min(1.05vw,1.9vh)}
+.receipt li,#adjustments div{padding:.32vh 0}
+#adjustments{margin-bottom:1vh;padding-bottom:1vh}
+.receipt h2,.total strong{font-size:min(3.6vw,5.4vh)}
+}
+@media(max-width:720px){main:not(.cover){background:#062923;grid-template-columns:1fr}}
+@media(max-width:460px){.series-head .host span{display:none}.series-date{letter-spacing:.06em}}
+header .evening{font:400 clamp(23px,min(2.85vw,5.6svh),64px)/1 Christopher,cursive;color:#ff6351;text-transform:none;letter-spacing:0;white-space:nowrap;vertical-align:middle}
+@media(max-width:680px){header .evening{font-size:clamp(18px,5.6vw,27px)}}
+@media(min-width:721px) and (orientation:landscape){#final{padding-left:12vw}}
+header.series-head button.series-date{background:none;border:0;padding:0;cursor:pointer;font-size:clamp(10px,1.08vw,21px);line-height:1}
+
+@font-face{font-family:'SC Jurere';src:url('assets/fonts/sc-jurere.ttf') format('truetype');font-weight:400;font-display:swap}
+header .series-meta,header #location{font-family:'SC Jurere',sans-serif;font-weight:400;letter-spacing:.045em;font-size:clamp(11px,1.3vw,26px)}
+header .header-right button.restart{display:grid;place-items:center;min-width:0;width:36px;height:36px;min-height:0;padding:0;background:transparent;color:#effff8;border:0;border-radius:50%;cursor:pointer}
+header .header-right button.restart:hover{color:#abffb4;background:#ffffff14}
+@media(max-width:760px){header .header-right button.restart{width:30px;height:30px}header .header-right .host span{display:none}header .header-right{gap:2px}}
+
+header .header-right .host{display:flex;align-items:center;gap:clamp(6px,.65vw,14px)}
+header .header-right .host .host-name{display:block;color:#f6fff9;font:400 clamp(13px,1.15vw,24px)/1.15 system-ui,sans-serif;letter-spacing:normal;text-transform:none;text-align:right;white-space:nowrap}
+header .host-name small{display:block;font-size:.73em;font-weight:500;letter-spacing:.045em;color:#ff6351;margin-bottom:.1em}
+header .header-right .host img{width:clamp(35px,5.4svh,62px);height:auto;aspect-ratio:1;border:1px solid #edcd8999;border-radius:50%;object-fit:cover}
+@media(max-width:600px){header .header-right .host .host-name{display:none}}
+@media(max-height:500px){header .header-right .host img{width:30px}}
+
+.cover-summary{margin:1.6vh 0 0;text-align:center;color:#fff;font:600 min(1.35vw,2.4vh)/1.4 system-ui,sans-serif;text-shadow:0 2px 6px #001c10}
+@media(max-aspect-ratio:1/1){.cover-summary{font-size:3.2vw;margin-top:1vh}}
+</style>
+</head>
+<body>
+<header class="series-head"><button type="button" title="На главную страницу игры" class="series-date" onclick="reset(true)"><b>✦</b>　<span class="evening">Новогодний вечер</span></button><span class="series-meta" id="series-meta">Сколько-сколько?</span><div class="header-right"><button type="button" class="restart" title="Играть сначала" aria-label="Играть сначала" onclick="reset(true)"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3.6 10a8.6 8.6 0 1 1 1.8 8"/></svg></button><button id="fullscreen" aria-label="На весь экран" title="На весь экран (F)">⛶</button><div class="host"><span class="host-name"><small>ведущий</small>Александр Глазков</span><img src="assets/images/host.jpg" alt=""></div></div></header>
+<main>
+  <section id="stage" aria-labelledby="title">
+    <div id="intro">
+      <h1 id="title" tabindex="-1"><span>Сколько-</span>сколько?</h1><p class="cover-summary">Угадайте пять чисел.<br>Каким будет чек года?</p>
+    </div>
+    <div id="warmup" hidden>
+      <p class="meta">Разминка</p>
+      <h2 id="warmup-title" tabindex="-1">Какую самую высокую цену за литр бензина вы видели в этом году?</h2>
+      <p class="subtitle">Послушаем пару ответов из зала.</p>
+    </div>
+    <div id="round" hidden>
+      <div class="meta"><span id="position"></span><span id="clock"></span></div>
+      <h2 id="question" tabindex="-1"></h2>
+      <div id="choices" class="choices"></div>
+      <p id="feedback" role="status" hidden></p>
+    </div>
+    <div id="final" hidden>
+      <h1 id="final-title" tabindex="-1">Чек года</h1>
+      <p id="final-copy" class="subtitle">Пять ответов в чеке. Посмотрим, какая скидка нам досталась.</p>
+    </div>
+  </section>
+  <img id="cover-art" src="assets/images/image-05.jpg" alt="">
+  <aside class="receipt" aria-labelledby="receipt-title">
+    <h2 id="receipt-title">Чек года</h2>
+    <ol id="lines"></ol>
+    <dl id="adjustments" hidden>
+      <div><dt>Сумма чисел</dt><dd id="subtotal"></dd></div>
+      <div id="discount-row" hidden><dt id="discount-label"></dt><dd id="discount-value"></dd></div>
+      <div id="bonus-row" hidden><dt>Бонус к чеку</dt><dd id="bonus-value"></dd></div>
+      <div id="promo-row" hidden><dt id="promo-label"></dt><dd id="promo-value"></dd></div>
+    </dl>
+    <p class="total"><span>ИТОГО</span><strong id="total">—</strong></p>
+  </aside>
+</main>
+<footer>
+  <div class="tools">
+    <button id="settings" aria-label="Настройка финального вопроса"><span class="wide">Настройка финального вопроса</span><span class="narrow" aria-hidden="true">Вопрос 5</span></button>
+    <button id="sound" aria-pressed="true">Звук включён</button>
+  </div>
+  <progress id="progress" max="5" value="0" aria-label="Ответов в чеке"></progress>
+  <button id="advance" class="primary" title="Пробел или стрелка вправо">Начать игру</button>
+</footer>
+<dialog id="config">
+  <form id="form">
+    <h2>Финальный вопрос</h2>
+    <p>Введите согласованное число из тоста Миши и Сергея и два других варианта. Большую сумму лучше выразить в тысячах или миллионах и указать единицы в вопросе. Первая скидка пересчитается автоматически. Промокод — 15%.</p>
+    <label>Текст вопроса<input id="custom-question" required maxlength="200"></label>
+    <div class="fields">
+      <label>Вариант 1<input id="v1" type="number" min="0" max="1000000" step="0.01" required></label>
+      <label>Вариант 2<input id="v2" type="number" min="0" max="1000000" step="0.01" required></label>
+      <label>Вариант 3<input id="v3" type="number" min="0" max="1000000" step="0.01" required></label>
+    </div>
+    <label>Правильный вариант<select id="correct"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label>
+    <p id="error" role="alert" hidden></p>
+    <div class="actions">
+      <button class="primary" type="submit">Сохранить</button>
+      <button type="button" id="cancel">Закрыть</button>
+    </div>
+  </form>
+</dialog>
+<audio id="chime" preload="auto" src="assets/audio/chime.mp3"></audio>
+<script>
+const $ = id => document.getElementById(id);
+const fmt = number => number.toLocaleString('ru-RU');
+const toastQuestion = 'Какую цифру 2026 года Миша и Сергей назвали самой запомнившейся в своём тосте?';
+const storageKey = 'skolko-skolko-toast-v1';
+
+function valid(item) {
+  return typeof item?.text === 'string' && item.text.trim().length > 0 && item.text.length <= 200 &&
+    Array.isArray(item.values) && item.values.length === 3 && new Set(item.values).size === 3 &&
+    item.values.every(value => Number.isFinite(value) && value >= 0 && value <= 1000000) &&
+    [0, 1, 2].includes(item.right);
+}
+
+let last = null;
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (valid(saved)) last = saved;
+} catch { /* Local storage can be unavailable for local files. */ }
+
+function makeQuestions() {
+  return [
+    {"label": "Мем года", "text": "Какое число стало вирусным мемом без общепринятого значения?", "values": [42, 67, 69], "right": 1, "note": "67 читают как «сикс-севен». Мем появился раньше, и Dictionary.com выбрал его словом 2025 года."},
+    {"label": "GTA VI", "text": "На сколько миллионов долларов продали GTA VI в рознице за первый день?", "values": [790, 1790, 3790], "right": 2, "unit": " млн $", "note": "По оценке Rockstar, мировые розничные продажи за первый день достигли 3,79 млрд долларов."},
+    {"label": "Чемпионат мира", "text": "Сколько матчей было в программе чемпионата мира по футболу 2026 года?", "values": [104, 64, 128], "right": 0, "note": "В чемпионате впервые участвовали 48 сборных."},
+    {"label": "Зимняя Олимпиада", "text": "Сколько комплектов медалей разыграли на зимней Олимпиаде 2026 года в Италии?", "values": [98, 116, 132], "right": 1, "note": "В Милане и Кортина-д’Ампеццо разыграли 116 комплектов медалей."},
+    { label: 'Цифра из тоста', ...last }
+  ];
+}
+
+let questions;
+let phase;
+let index;
+let entries;
+let interval;
+let soundEnabled = true;
+const discussionSeconds = 15;
+
+const yearTarget = 2026;
+const promoPercent = 15;
+const percent = value => value.toLocaleString('ru-RU', { maximumFractionDigits: 4 }) + '%';
+
+function receiptTotals() {
+  const subtotal = entries.reduce((sum, value) => sum + value, 0);
+  const targetBeforePromo = yearTarget / (1 - promoPercent / 100);
+  const discountPercent = Math.floor((1 - targetBeforePromo / subtotal) * 100);
+  const afterDiscount = Math.round(subtotal * (100 - discountPercent)) / 100;
+  const bonus = Math.max(0, Math.round((afterDiscount - targetBeforePromo) * 100) / 100);
+  const afterPromo = (afterDiscount - bonus) * (1 - promoPercent / 100);
+  return { subtotal, discountPercent, afterDiscount, bonus, afterPromo };
+}
+
+const decimal = value => value.toLocaleString('ru-RU', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function drawReceipt() {
+  $('progress').value = entries.length;
+  $('lines').replaceChildren(...questions.map((question, i) => {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    const value = document.createElement('strong');
+    label.textContent = question.label;
+    value.textContent = i < entries.length ? fmt(entries[i]) : '—';
+    row.append(label, value);
+    return row;
+  }));
+  const complete = entries.length === questions.length;
+  const showDiscount = ['discount', 'promo', 'total'].includes(phase);
+  const showPromo = ['promo', 'total'].includes(phase);
+  $('adjustments').hidden = !complete;
+  $('discount-row').hidden = !showDiscount;
+  $('promo-row').hidden = !showPromo;
+  $('bonus-row').hidden = true;
+  $('total').textContent = '—';
+  if (!complete) return;
+  const { subtotal, discountPercent, afterDiscount, bonus, afterPromo } = receiptTotals();
+  $('subtotal').textContent = fmt(subtotal);
+  $('discount-label').textContent = 'Скидка за год · ' + percent(discountPercent);
+  $('discount-value').textContent = decimal(afterDiscount);
+  $('bonus-row').hidden = !showPromo || bonus === 0;
+  $('bonus-value').textContent = '−' + decimal(bonus);
+  $('promo-label').textContent = 'Промокод · ' + percent(promoPercent);
+  $('promo-value').textContent = decimal(afterPromo);
+  if (phase === 'total') $('total').textContent = String(Math.round(afterPromo));
+}
+
+function show(screen) {
+  $('cover-art').hidden = screen !== 'intro';
+  $('receipt-title').parentElement.hidden = screen === 'intro';
+  $('stage').parentElement.classList.toggle('cover', screen === 'intro');
+  for (const id of ['intro', 'warmup', 'round', 'final']) $(id).hidden = id !== screen;
+  $('stage').setAttribute('aria-labelledby', { intro: 'title', warmup: 'warmup-title', round: 'question', final: 'final-title' }[screen]);
+}
+
+function stopTimer() { clearInterval(interval); }
+
+function reset(focus = false) {
+  stopTimer();
+  questions = makeQuestions();
+  phase = 'intro';
+  index = -1;
+  entries = [];
+  $('settings').hidden = false;
+  show('intro');
+  $('advance').textContent = 'Начать игру';
+  $('final-copy').textContent = 'Пять ответов в чеке. Посмотрим, какая скидка нам досталась.';
+  drawReceipt();
+  if (focus) {
+    $('title').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+}
+
+function showWarmup() {
+  phase = 'warmup';
+  $('settings').hidden = true;
+  show('warmup');
+  $('advance').textContent = 'Первый вопрос';
+  $('warmup-title').focus();
+}
+
+function nextQuestion() {
+  index += 1;
+  phase = 'ready';
+  const question = questions[index];
+  show('round');
+  $('settings').hidden = true;
+  $('position').textContent = `Вопрос ${index + 1} из ${questions.length}`;
+  $('clock').textContent = '15 секунд';
+  $('question').textContent = question.text;
+  $('choices').replaceChildren(...question.values.map((value, i) => {
+    const tile = document.createElement('div');
+    const label = document.createElement('span');
+    const number = document.createElement('b');
+    tile.className = 'choice';
+    label.textContent = `Вариант ${i + 1}`;
+    number.textContent = fmt(value);
+    number.style.setProperty('--digits', String(Math.max(4, number.textContent.length)));
+    tile.append(label, number);
+    return tile;
+  }));
+  $('feedback').hidden = true;
+  $('advance').textContent = 'Запустить 15 секунд';
+  $('question').focus();
+}
+
+function startTimer() {
+  phase = 'discuss';
+  const deadline = performance.now() + discussionSeconds * 1000;
+  $('advance').textContent = 'Открыть ответ';
+  function tick() {
+    const left = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    $('clock').textContent = left ? `00:${String(left).padStart(2, '0')}` : 'Голосуем!';
+    if (!left) stopTimer();
+  }
+  interval = setInterval(tick, 100);
+  tick();
+}
+
+function reveal() {
+  stopTimer();
+  phase = 'answer';
+  const question = questions[index];
+  entries.push(question.values[question.right]);
+  if (soundEnabled) {
+    $('chime').currentTime = 0;
+    $('chime').play().catch(() => {});
+  }
+  $('choices').children[question.right].classList.add('correct');
+  $('clock').textContent = 'Ответ открыт';
+  $('feedback').hidden = false;
+  $('feedback').textContent = `Верный ответ — ${fmt(question.values[question.right])}${question.unit || ''}.${question.note ? ' ' + question.note : ''}`;
+  $('advance').textContent = index + 1 === questions.length ? 'Показать чек' : 'Следующий вопрос';
+  drawReceipt();
+}
+
+function showFinal() {
+  phase = 'receipt';
+  show('final');
+  $('advance').textContent = 'Применить скидку';
+  $('final-title').focus();
+}
+
+function advance() {
+  switch (phase) {
+    case 'intro':
+      if (last) showWarmup();
+      else $('settings').click();
+      break;
+    case 'warmup': nextQuestion(); break;
+    case 'ready': startTimer(); break;
+    case 'discuss': reveal(); break;
+    case 'answer': index + 1 === questions.length ? showFinal() : nextQuestion(); break;
+    case 'receipt':
+      phase = 'discount';
+      $('final-copy').textContent = 'А ещё у нас есть бонус и промокод.';
+      $('advance').textContent = 'Применить промокод';
+      drawReceipt();
+      break;
+    case 'discount':
+      phase = 'promo';
+      $('final-copy').textContent = 'Что получается, если округлить до целого?';
+      $('advance').textContent = 'Открыть итог';
+      drawReceipt();
+      break;
+    case 'promo':
+      phase = 'total';
+      drawReceipt();
+      $('final-copy').textContent = 'Пакет нужен?';
+      $('advance').textContent = 'Сыграть заново';
+      break;
+    case 'total': reset(true); break;
+  }
+}
+
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    $('fullscreen').setAttribute('aria-label', 'Полный экран недоступен');
+    $('fullscreen').title = 'Полный экран недоступен';
+  }
+}
+
+$('advance').addEventListener('click', advance);
+$('sound').addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  if (!soundEnabled) $('chime').pause();
+  $('sound').setAttribute('aria-pressed', String(soundEnabled));
+  $('sound').textContent = soundEnabled ? 'Звук включён' : 'Звук выключен';
+});
+$('fullscreen').addEventListener('click', fullscreen);
+document.addEventListener('fullscreenchange', () => {
+  const label = document.fullscreenElement ? 'Выйти из полного экрана' : 'На весь экран';
+  $('fullscreen').setAttribute('aria-label', label);
+  $('fullscreen').title = label + ' (F)';
+});
+$('settings').addEventListener('click', () => {
+  $('custom-question').value = last?.text ?? toastQuestion;
+  for (const i of [1, 2, 3]) $('v' + i).value = last?.values[i - 1] ?? '';
+  $('correct').value = last?.right ?? 1;
+  $('error').hidden = true;
+  $('config').showModal();
+});
+$('cancel').addEventListener('click', () => $('config').close());
+$('form').addEventListener('submit', event => {
+  event.preventDefault();
+  const text = $('custom-question').value.trim();
+  const item = {
+    text,
+    values: [1, 2, 3].map(i => $('v' + i).valueAsNumber),
+    right: Number($('correct').value)
+  };
+  if (!valid(item)) {
+    $('error').hidden = false;
+    $('error').textContent = 'Введите вопрос и три разных числа от 0 до 1 000 000.';
+    return;
+  }
+  last = item;
+  try { localStorage.setItem(storageKey, JSON.stringify(last)); } catch { /* Settings still apply this session. */ }
+  $('config').close();
+  reset();
+});
+document.addEventListener('keydown', event => {
+  if ($('config').open || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.code === 'KeyF') fullscreen();
+  if (event.code === 'ArrowRight' || (event.code === 'Space' && !event.target.closest('button'))) {
+    event.preventDefault();
+    advance();
+  }
+});
+reset();
+</script>
+</body>
+</html>
